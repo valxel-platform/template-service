@@ -48,12 +48,12 @@ dependencies {
             version { require("[1.1.10.9,2.0)") }
             because("GHSA-q233-g92q-qxp6, GHSA-gwq9-9ffj-mvrv, through kafka-clients")
         }
-        // Spring Boot 4.1.2 brings Tomcat 11.0.27; 11.0.30 fixes three critical and six high advisories.
-        // Drop these once the Spring Boot version brings 11.0.30 or later.
+        // Spring Boot 4.1.2 brings Tomcat 11.0.27; 11.0.29 fixes two critical and six high advisories.
+        // Drop these once the Spring Boot version brings 11.0.29 or later.
         listOf("tomcat-embed-core", "tomcat-embed-el", "tomcat-embed-websocket").forEach { module ->
             implementation("org.apache.tomcat.embed:$module") {
-                version { require("[11.0.30,12.0)") }
-                because("CVE-2026-116561, CVE-2026-118028, CVE-2026-133325 (critical) and six high; 11.0.30")
+                version { require("[11.0.29,12.0)") }
+                because("CVE-2026-116561, CVE-2026-118028 (critical) and six high, fixed in 11.0.29")
             }
         }
     }
