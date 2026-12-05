@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.mockito.AdditionalMatchers.and;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.verify;
@@ -60,8 +61,9 @@ class SecurityTest {
         mvc.perform(get("/api/v1/greetings").param("name", "Ada")).andExpect(status().isUnauthorized());
         verify(auditSink).publishAsync(anyString(), contains("\"action\":\"access.unauthenticated\""));
         mvc.perform(get("/api/v1/greetings").param("name", "Ada").with(jwt())).andExpect(status().isForbidden());
-        verify(auditSink).publishAsync(anyString(), contains("\"action\":\"access.denied\""));
-        verify(auditSink).publishAsync(anyString(), contains("/api/v1/greetings"));
+        // Refused before any controller runs (access.yaml), and on record with the endpoint, ids masked.
+        verify(auditSink).publishAsync(anyString(),
+                and(contains("\"action\":\"access.denied\""), contains("\"endpoint\":\"/api/{id}/greetings\"")));
     }
 
     @Test
