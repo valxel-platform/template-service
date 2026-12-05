@@ -15,7 +15,7 @@ class SecurityConfigTest {
 
     private static final String ISSUER = "https://id.example.com/realms/emr";
     private final OAuth2TokenValidator<Jwt> validator =
-            SecurityConfig.validator(new SecurityProperties(true, ISSUER, "emr-api", null));
+            SecurityConfig.validator(new SecurityProperties(true, ISSUER, "emr-api", null, null));
 
     private static Jwt token(String issuer, List<String> aud) {
         return Jwt.withTokenValue("t").header("alg", "RS256").subject("user-1")
@@ -33,10 +33,10 @@ class SecurityConfigTest {
 
     @Test
     void refusesToStartWithoutRealmAndAudience() {
-        assertThatThrownBy(() -> SecurityConfig.requireIssuer(new SecurityProperties(true, "", "emr-api", null)))
+        assertThatThrownBy(() -> SecurityConfig.requireIssuer(new SecurityProperties(true, "", "emr-api", null, null)))
                 .hasMessageContaining("APP_ISSUER");
-        assertThatThrownBy(() -> SecurityConfig.requireIssuer(new SecurityProperties(true, ISSUER, "", null)))
+        assertThatThrownBy(() -> SecurityConfig.requireIssuer(new SecurityProperties(true, ISSUER, "", null, null)))
                 .hasMessageContaining("APP_AUDIENCE");
-        assertThat(SecurityConfig.requireIssuer(new SecurityProperties(true, ISSUER, "emr-api", null))).isEqualTo(ISSUER);
+        assertThat(SecurityConfig.requireIssuer(new SecurityProperties(true, ISSUER, "emr-api", null, null))).isEqualTo(ISSUER);
     }
 }

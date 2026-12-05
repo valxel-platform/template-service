@@ -25,6 +25,6 @@ endpoints:
 configurations:
   env:
     - name: APP_AUDIENCE
-      value: template-api        # the product's API audience in its Keycloak realm, e.g. emr-api
+      value: template-api        # this API's client in the product's realm = access.yaml's audience, e.g. emr-intake
     - name: MANAGEMENT_PORT
       value: "8081"              # health and metrics: platform only, never an endpoint

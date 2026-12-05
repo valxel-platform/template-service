@@ -77,8 +77,9 @@ app:
     # The product's Keycloak realm (com.valxel.service.security). Without both, the service refuses
     # to start rather than run unauthenticated or accept tokens issued for anything else.
     issuer: ${APP_ISSUER:}                     # https://id.<domain>/realms/<product>
-    audience: ${APP_AUDIENCE:}                 # the product's API audience, e.g. emr-api
+    audience: ${APP_AUDIENCE:}                 # this API's client in the realm, e.g. emr-intake
     tenant-claim: ${APP_TENANT_CLAIM:organization}   # the token claim naming the caller's tenant (Keycloak organizations)
+    access-file: ${APP_ACCESS_FILE:classpath:access.yaml}   # who may call each endpoint
   # Audit trail (com.valxel.service.audit): kafka in deployed environments, log locally.
   audit:
     sink: ${AUDIT_SINK:log}

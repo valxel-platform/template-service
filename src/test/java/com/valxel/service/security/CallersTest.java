@@ -61,21 +61,34 @@ class CallersTest {
     @Test
     void scopesAndRealmRolesBecomeAuthorities() {
         Jwt token = jwt(Map.of("scope", "greetings:read greetings:write", "realm_access", Map.of("roles", List.of("clinician"))));
-        assertThat(new KeycloakAuthorities().convert(token)).extracting(GrantedAuthority::getAuthority)
+        assertThat(new KeycloakAuthorities("emr-api").convert(token)).extracting(GrantedAuthority::getAuthority)
                 .containsExactlyInAnyOrder("SCOPE_greetings:read", "SCOPE_greetings:write", "ROLE_clinician");
-        assertThat(new KeycloakAuthorities().convert(jwt(Map.of()))).isEmpty();
+        assertThat(new KeycloakAuthorities("emr-api").convert(jwt(Map.of()))).isEmpty();
         // The app asked for write, but the person holds only read: write is dropped.
         Jwt member = jwt(Map.of("scope", "openid greetings:read greetings:write", "permissions", List.of("greetings:read")));
-        assertThat(new KeycloakAuthorities().convert(member)).extracting(GrantedAuthority::getAuthority)
+        assertThat(new KeycloakAuthorities("emr-api").convert(member)).extracting(GrantedAuthority::getAuthority)
                 .containsExactlyInAnyOrder("SCOPE_openid", "SCOPE_greetings:read");
     }
 
     @Test
+    void thisApisClientRolesBecomePermissionsAndNoOtherApis() {
+        Jwt token = jwt(Map.of("resource_access", Map.of(
+                "emr-api", Map.of("roles", List.of("intake.read", "intake.write")),
+                "emr-billing", Map.of("roles", List.of("billing.read")))));
+        assertThat(new KeycloakAuthorities("emr-api").convert(token)).extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("PERM_intake.read", "PERM_intake.write");
+        assertThat(new KeycloakAuthorities("emr-billing").convert(token)).extracting(GrantedAuthority::getAuthority)
+                .containsExactly("PERM_billing.read");
+        assertThat(new KeycloakAuthorities("").convert(token)).isEmpty();
+    }
+
+    @Test
     void settingsHaveSafeDefaults() {
-        SecurityProperties p = new SecurityProperties(null, null, " emr-api ", null);
+        SecurityProperties p = new SecurityProperties(null, null, " emr-api ", null, null);
         assertThat(p.enabled()).isTrue();
         assertThat(p.issuer()).isEmpty();
         assertThat(p.audience()).isEqualTo("emr-api");
         assertThat(p.tenantClaim()).isEqualTo("tenant");
+        assertThat(p.accessFile()).isEqualTo("classpath:access.yaml");
     }
 }

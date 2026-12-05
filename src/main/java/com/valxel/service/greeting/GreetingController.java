@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -30,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Versioned API (/api/v1). Change it by expanding (add fields or endpoints), migrating consumers,
  * then contracting in a later version; the contract tests catch accidental breaks.
- * The OpenAPI description is api/openapi.yaml.
+ * The OpenAPI description is api/openapi.yaml; who may call each endpoint is access.yaml.
  */
 @RestController
 @RequestMapping(path = "/api/v1/greetings", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -56,7 +55,6 @@ public class GreetingController {
      * be PHI). Replace with your resource type and record ids.
      */
     @GetMapping
-    @PreAuthorize("hasAuthority('SCOPE_greetings:read')")
     public Greeting greet(@RequestParam @NotBlank @Size(max = 100) String name, Principal caller) {
         Greeting greeting = service.greet(name, caller == null ? "" : caller.getName());
         auditor.record("greeting.read", callers.actor(caller), "greeting", List.of());
@@ -70,7 +68,6 @@ public class GreetingController {
      * Idempotency-Key and the workers apply it once.
      */
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasAuthority('SCOPE_greetings:write')")
     public ResponseEntity<Accepted> save(
             @PathVariable @Pattern(regexp = "[a-z0-9][a-z0-9-]{0,63}") String id,
             @RequestBody @Valid SaveGreeting body,

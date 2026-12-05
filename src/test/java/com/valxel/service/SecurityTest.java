@@ -2,6 +2,7 @@ package com.valxel.service;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,6 +12,9 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.verify;
 
 import com.valxel.service.audit.AuditSink;
+import com.valxel.service.security.KeycloakAuthorities;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,14 +22,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The permission matrix of the example API: no token 401; a token without the endpoint's scope
- * 403; the right scope but no tenant 403 on a write; the right scope and tenant gets through.
+ * The permission matrix of the example API (access.yaml): no token 401; a token without the
+ * endpoint's permission 403; the permission held for another API 403; an endpoint access.yaml
+ * doesn't list 403 whatever the token holds; the right permission but no tenant 403 on a write;
+ * the right permission and tenant gets through.
  */
 @SpringBootTest
 class SecurityTest {
@@ -62,26 +69,60 @@ class SecurityTest {
         mvc.perform(get("/api/v1/greetings").param("name", "Ada")).andExpect(status().isUnauthorized());
     }
 
+    private static final SimpleGrantedAuthority READ = new SimpleGrantedAuthority("PERM_greetings.read");
+    private static final SimpleGrantedAuthority WRITE = new SimpleGrantedAuthority("PERM_greetings.write");
+
+    /** A token as the product's realm issues it: the person's permissions as client roles, per API. */
+    private static JwtRequestPostProcessor realmToken(String api, String... permissions) {
+        return jwt().jwt(j -> j.claim("resource_access", Map.of(api, Map.of("roles", List.of(permissions)))))
+                .authorities(new KeycloakAuthorities("template-api"));
+    }
+
     @Test
     void needsTheEndpointsPermission() throws Exception {
         mvc.perform(get("/api/v1/greetings").param("name", "Ada").with(jwt()))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/greetings").param("name", "Ada")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_greetings:read"))))
+        mvc.perform(get("/api/v1/greetings").param("name", "Ada").with(jwt().authorities(READ)))
                 .andExpect(status().isOk());
         mvc.perform(put("/api/v1/greetings/g-1").contentType(MediaType.APPLICATION_JSON).content(BODY)
-                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_greetings:read"))))
+                        .with(jwt().authorities(READ)))
                 .andExpect(status().isForbidden()); // read is not write
     }
 
     @Test
+    void readsThePermissionFromThisApisClientRolesOnly() throws Exception {
+        mvc.perform(get("/api/v1/greetings").param("name", "Ada").with(realmToken("template-api", "greetings.read")))
+                .andExpect(status().isOk());
+        // The same permission, held for another API of the product: not this one's.
+        mvc.perform(get("/api/v1/greetings").param("name", "Ada").with(realmToken("other-api", "greetings.read")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anEndpointMissingFromTheAccessFileIsRefused() throws Exception {
+        // Listed: GET /api/v1/greetings and PUT /api/v1/greetings/{id}. Not listed: anything else.
+        mvc.perform(delete("/api/v1/greetings/g-1").with(jwt().authorities(READ, WRITE)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/greetings/g-1").with(jwt().authorities(READ, WRITE)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v2/greetings").with(jwt().authorities(READ, WRITE)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void scopesAloneNoLongerOpenAnEndpoint() throws Exception {
+        mvc.perform(get("/api/v1/greetings").param("name", "Ada")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_greetings:read"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void aWriteNeedsTheCallersTenant() throws Exception {
-        var write = new SimpleGrantedAuthority("SCOPE_greetings:write");
         mvc.perform(put("/api/v1/greetings/g-1").contentType(MediaType.APPLICATION_JSON).content(BODY)
-                        .with(jwt().authorities(write)))
+                        .with(jwt().authorities(WRITE)))
                 .andExpect(status().isForbidden());
         mvc.perform(put("/api/v1/greetings/g-1").contentType(MediaType.APPLICATION_JSON).content(BODY)
-                        .with(jwt().jwt(j -> j.claim("organization", "clinic-1")).authorities(write)))
+                        .with(jwt().jwt(j -> j.claim("organization", "clinic-1")).authorities(WRITE)))
                 .andExpect(status().isAccepted());
     }
 

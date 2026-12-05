@@ -11,7 +11,7 @@ Everything below is wired to the platform's gates, so a new repo is deliverable 
 | Runtime | Java 21, Spring Boot 4.1, virtual threads | LTS Java; current Boot line; cheap concurrency for I/O-bound APIs |
 | Build | Gradle 9.8 wrapper, version catalog, configuration cache | Reproducible builds; one place for versions |
 | API | Versioned `/api/v1`, OpenAPI 3.1 in `api/openapi.yaml`, RFC 9457 problem details | Contract-first; errors never echo request data |
-| Security | Tokens from the product's Keycloak realm, issued for this product (`APP_AUDIENCE`); `@PreAuthorize` on every endpoint (a test fails the build otherwise); record-level `AccessPolicy` (tenants apart by default); token forward or exchange for outgoing calls | VX-17: who, what and which record on every request; the service refuses to start without issuer and audience |
+| Security | Tokens from the product's Keycloak realm, issued for this API (`APP_AUDIENCE`); every endpoint's permission in `access.yaml`, anything unlisted refused (a test fails the build when they differ); record-level `AccessPolicy` (tenants apart by default); token forward or exchange for outgoing calls | VX-17: who, what and which record on every request; the service refuses to start without issuer and audience |
 | Unit tests | JUnit 6, AssertJ, MockMvc for the web layer; JaCoCo line coverage of at least 90% | Fast feedback; the floor the platform requires (VX-11) |
 | Contract tests | Pact provider verification (`./gradlew contractTest`) | Consumers can't be broken silently |
 | Deployed checks | `DeployedSmokeTest` (tag `deployed`) against `BASE_URL` | Integration in dev, end-to-end in staging, smoke in production |
@@ -78,13 +78,26 @@ identity provider. Secrets come from OpenChoreo secret references, never from th
 Every request is checked for **who**, **what** and **which record** (`com.valxel.service.security`):
 
 1. **Who.** A JWT from the product's Keycloak realm (`APP_ISSUER`), checked against the realm's
-   published keys (rotation is picked up by `kid`), not expired, and issued for this product:
-   `aud` must contain `APP_AUDIENCE` (e.g. `emr-api`). A token for another product is refused.
-2. **What.** Every endpoint declares its permission:
-   `@PreAuthorize("hasAuthority('SCOPE_greetings:write')")`. Scopes become `SCOPE_*`, Keycloak realm
-   roles `ROLE_*`; a permission scope counts only if the person also holds it (the realm's
-   `permissions` claim), so what the app asked for and what the person may do must both allow it. Paths outside `/api` are denied, and `EndpointPermissionsTest` fails the build
-   for an endpoint without `@PreAuthorize`.
+   published keys (rotation is picked up by `kid`), not expired, and issued for this API:
+   `aud` must contain `APP_AUDIENCE` (e.g. `emr-intake`). A token for another API is refused.
+2. **What.** `access.yaml` lists every endpoint with the permission it needs, as the design approved
+   it (the HLD's Access section, G4):
+
+   ```yaml
+   audience: emr-intake              # = APP_AUDIENCE
+   endpoints:
+     GET /api/v1/intakes: intake.read
+     PUT /api/v1/intakes/{id}: intake.write
+     GET /api/v1/status: public
+   calls: [emr-agentic]              # APIs it may exchange a person's token for
+   ```
+
+   The caller must hold the permission for this API: the realm gives people their permissions as
+   this API's client roles (`resource_access.<APP_AUDIENCE>.roles`), and a permission held for
+   another API doesn't count. An endpoint missing from the file is refused whatever the token holds,
+   paths outside `/api` are denied, and `EndpointPermissionsTest` fails the build when the file and
+   the endpoints differ. The service won't start without the file, with another audience, or with a
+   token exchange for an API `calls` doesn't name. `@PreAuthorize` stays available for finer checks.
 3. **Which record.** `AccessPolicy.require(caller, new Resource(type, id, tenant), action)` in every
    handler that touches a record. The default keeps tenants apart (`APP_TENANT_CLAIM`, Keycloak's
    `organization`); replace the bean to ask OpenFGA or OPA for relationship rules. Refusals are 403

@@ -5,7 +5,7 @@ command: "./gradlew bootRun"  # conformance.py local: the app as a process
 port: 8080
 ready: http://127.0.0.1:8081/actuator/health
 metrics: http://127.0.0.1:8081/actuator/prometheus
-audience: conformance-api
+audience: template-api   # access.yaml's audience
 env:
   APP_ISSUER: "{issuer}"
   APP_AUDIENCE: "{audience}"
@@ -17,7 +17,8 @@ env:
 steps:
   - method: GET
     path: /api/v1/greetings?name=Ana
-    token: {scope: "greetings:read", organization: {north-clinic: {}}}
+    # The realm puts a person's permissions for this API in its client roles (access.yaml).
+    token: {resource_access: {template-api: {roles: [greetings.read]}}, organization: {north-clinic: {}}}
 # Reading a greeting reads the example feature's flag (GreetingService.exampleFlag). No product
 # event yet: the example code records none (a feature adds its own).
 checks: [audit, tracing, flags]
