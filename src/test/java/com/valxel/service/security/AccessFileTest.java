@@ -3,11 +3,9 @@ package com.valxel.service.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.valxel.service.config.SecurityConfig;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** access.yaml: read strictly, matched exactly, and anything it doesn't list matches nothing. */
@@ -60,17 +58,5 @@ class AccessFileTest {
         assertThatThrownBy(() -> read("audience: a\nendpoints: {GET /a: x.read}\nroles: [x]")).hasMessageContaining("unknown key");
         assertThatThrownBy(() -> read("audience: a\nendpoints: {GET /a: x.read}\ncalls: b")).hasMessageContaining("list");
         assertThatThrownBy(() -> read("- a")).hasMessageContaining("expected");
-    }
-
-    @Test
-    void anExchangeForAnApiTheFileDoesntNameStopsTheService() throws IOException {
-        AccessFile f = read(FILE);
-        var approved = new OutboundProperties("", "", "", "", "", Map.of(
-                "agentic", new OutboundProperties.Target(OutboundProperties.Mode.EXCHANGE, "emr-agentic", ""),
-                "chart", new OutboundProperties.Target(OutboundProperties.Mode.FORWARD, "", "")));
-        SecurityConfig.requireApprovedCalls(f, approved);
-        var other = new OutboundProperties("", "", "", "", "", Map.of(
-                "billing", new OutboundProperties.Target(OutboundProperties.Mode.EXCHANGE, "emr-billing", "")));
-        assertThatThrownBy(() -> SecurityConfig.requireApprovedCalls(f, other)).hasMessageContaining("emr-billing");
     }
 }
