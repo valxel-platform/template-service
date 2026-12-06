@@ -131,6 +131,7 @@ dependencyLocking { lockAllConfigurations() }
 // The approved data contracts (contracts/, written by the SDLC tool) ship on the classpath, so the
 // service checks every event it publishes without reading GitHub.
 tasks.processResources {
+    from("access.yaml") // who may call each endpoint (com.valxel.service.security.AccessFile)
     from("contracts") {
         into("contracts")
     }

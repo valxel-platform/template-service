@@ -3,6 +3,8 @@ package com.valxel.service.config;
 import com.valxel.service.audit.Actor;
 import com.valxel.service.audit.Auditor;
 import com.valxel.service.observability.Paths;
+import com.valxel.service.security.AccessFile;
+import com.valxel.service.security.AccessFileAuthorization;
 import com.valxel.service.security.AccessPolicy;
 import com.valxel.service.security.Callers;
 import com.valxel.service.security.KeycloakAuthorities;
@@ -10,6 +12,7 @@ import com.valxel.service.security.OutboundProperties;
 import com.valxel.service.security.OutboundTokens;
 import com.valxel.service.security.SecurityProperties;
 import com.valxel.service.security.TenantAccessPolicy;
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
@@ -25,6 +28,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -41,8 +45,8 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Secure by default (see com.valxel.service.security): every API call needs a JWT from the
- * product's Keycloak realm issued for this product (APP_AUDIENCE), every endpoint declares its
- * permission, and anything else is denied. Health probes stay open; metrics are on the internal
+ * product's Keycloak realm issued for this API (APP_AUDIENCE), every endpoint is listed in
+ * access.yaml with the permission it needs, and anything else is denied. Health probes stay open; metrics are on the internal
  * management port (MANAGEMENT_PORT), which no endpoint exposes. The only way to turn this off is
  * app.security.enabled=false, which the contract tests use; never set it in a deployed environment.
  */
@@ -52,9 +56,10 @@ public class SecurityConfig {
 
     @Bean
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)
-    SecurityFilterChain api(HttpSecurity http, Auditor auditor, Callers callers) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, Auditor auditor, Callers callers, SecurityProperties props,
+                            AccessFile access) throws Exception {
         JwtAuthenticationConverter tokens = new JwtAuthenticationConverter();
-        tokens.setJwtGrantedAuthoritiesConverter(new KeycloakAuthorities());
+        tokens.setJwtGrantedAuthoritiesConverter(new KeycloakAuthorities(props.audience()));
         // Refusals are on record (outcome denied) without waiting for the audit trail: a missing or
         // invalid token (401), and a token without the permission an URL needs (403).
         AuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
@@ -74,7 +79,7 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-                        .requestMatchers("/api/**").authenticated() // then each endpoint's @PreAuthorize
+                        .requestMatchers("/api/**").access(new AccessFileAuthorization(access)) // access.yaml
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(tokens))
@@ -126,6 +131,43 @@ public class SecurityConfig {
                 .build();
     }
 
+    /**
+     * access.yaml, read and checked at start: a missing or malformed file stops the service rather
+     * than leave an endpoint open. Its audience must be this service's (APP_AUDIENCE): the
+     * permissions it names are this API's client roles in the realm.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)
+    AccessFile accessFile(SecurityProperties props, ResourceLoader resources, OutboundProperties outbound)
+            throws IOException {
+        var file = resources.getResource(props.accessFile());
+        if (!file.exists()) {
+            throw new IllegalStateException("No access.yaml at " + props.accessFile()
+                    + ": say who may call each endpoint (the HLD's Access section)");
+        }
+        AccessFile access = AccessFile.read(file.getInputStream());
+        if (!access.audience().equals(props.audience())) {
+            throw new IllegalStateException("access.yaml is for " + access.audience() + ", but APP_AUDIENCE is "
+                    + props.audience() + ": the permissions would be read for the wrong API");
+        }
+        requireApprovedCalls(access, outbound);
+        return access;
+    }
+
+    /** Every token exchange this service is set up for names an API access.yaml lets it call. */
+    static void requireApprovedCalls(AccessFile access, OutboundProperties outbound) {
+        if (outbound == null || outbound.targets() == null) {
+            return;
+        }
+        outbound.targets().forEach((name, target) -> {
+            if (target.mode() == OutboundProperties.Mode.EXCHANGE && !target.audience().isBlank()
+                    && !access.calls().contains(target.audience())) {
+                throw new IllegalStateException("app.outbound.targets." + name + " exchanges tokens for "
+                        + target.audience() + ", which access.yaml's calls don't include");
+            }
+        });
+    }
+
     @Bean
     Callers callers(SecurityProperties props) {
         return new Callers(props.tenantClaim());
@@ -143,7 +185,7 @@ public class SecurityConfig {
         return new OutboundTokens(props, http, Clock.systemUTC());
     }
 
-    /** @PreAuthorize on every endpoint; off with security, so the contract tests reach the API. */
+    /** @PreAuthorize where a product adds finer checks; off with security, so the contract tests reach the API. */
     @Configuration(proxyBeanMethods = false)
     @EnableMethodSecurity
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)
