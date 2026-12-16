@@ -96,8 +96,9 @@ public final class AccessFile {
         if (audience.isEmpty()) {
             throw new IllegalStateException("access.yaml: audience is missing");
         }
-        if (!(top.get("endpoints") instanceof Map<?, ?> eps) || eps.isEmpty()) {
-            throw new IllegalStateException("access.yaml lists no endpoints: every request would be refused");
+        // No endpoints is how a repo starts (its first feature adds them): every request is refused.
+        if (!(top.get("endpoints") instanceof Map<?, ?> eps)) {
+            throw new IllegalStateException("access.yaml: endpoints is a map of 'METHOD /path: permission'");
         }
         List<Entry> entries = new ArrayList<>();
         for (Map.Entry<?, ?> e : eps.entrySet()) {

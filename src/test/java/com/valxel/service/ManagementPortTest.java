@@ -45,7 +45,7 @@ class ManagementPortTest {
         assertThat(get("local.management.port", "/actuator/health/liveness")).isEqualTo(200);
         assertThat(get("local.management.port", "/actuator/prometheus")).isEqualTo(200);
         assertThat(get("local.server.port", "/actuator/prometheus")).isIn(401, 403, 404);
-        assertThat(get("local.server.port", "/api/v1/greetings?name=Ada")).isEqualTo(401);
+        assertThat(get("local.server.port", "/api/v1/probes?name=Ada")).isEqualTo(401);
     }
 
     /**
@@ -55,7 +55,7 @@ class ManagementPortTest {
      */
     @Test
     void requestsAreMeasuredInTheSharedBuckets() throws Exception {
-        get("local.server.port", "/api/v1/greetings?name=Ada");
+        get("local.server.port", "/api/v1/probes?name=Ada");
         String metrics = body("local.management.port", "/actuator/prometheus");
         assertThat(metrics).contains("http_server_requests_seconds_bucket{")
                 .contains("status=\"401\"")

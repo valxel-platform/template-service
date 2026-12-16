@@ -50,9 +50,14 @@ class AccessFileTest {
     }
 
     @Test
+    void aRepoStartsWithNoEndpointsAndRefusesEverything() throws Exception {
+        assertThat(read("audience: a\nendpoints: {}").match("GET", "/api/v1/anything")).isEmpty();
+    }
+
+    @Test
     void refusesAFileThatCouldOpenSomethingByMistake() {
         assertThatThrownBy(() -> read("endpoints: {GET /a: x.read}")).hasMessageContaining("audience");
-        assertThatThrownBy(() -> read("audience: a\nendpoints: {}")).hasMessageContaining("no endpoints");
+        assertThatThrownBy(() -> read("audience: a\nendpoints: [GET /a]")).hasMessageContaining("map");
         assertThatThrownBy(() -> read("audience: a\nendpoints: {GET /a: Admin}")).hasMessageContaining("<area>.<verb>");
         assertThatThrownBy(() -> read("audience: a\nendpoints: {FETCH /a: x.read}")).hasMessageContaining("METHOD /path");
         assertThatThrownBy(() -> read("audience: a\nendpoints: {GET /a: x.read}\nroles: [x]")).hasMessageContaining("unknown key");

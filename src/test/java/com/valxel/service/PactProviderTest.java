@@ -3,6 +3,7 @@ package com.valxel.service;
 import au.com.dius.pact.provider.junit5.HttpTestTarget;
 import au.com.dius.pact.provider.junit5.PactVerificationContext;
 import au.com.dius.pact.provider.junit5.PactVerificationInvocationContextProvider;
+import au.com.dius.pact.provider.junitsupport.IgnoreNoPactsToVerify;
 import au.com.dius.pact.provider.junitsupport.Provider;
 import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
@@ -26,6 +27,7 @@ import org.springframework.context.annotation.Primary;
 @Tag("contract")
 @Provider("template-service")
 @PactFolder("pacts")
+@IgnoreNoPactsToVerify // a repo starts with no consumers; its first consumer's pact arrives with the feature
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "app.security.enabled=false") // contracts cover the API's shape, not authentication
 class PactProviderTest {
@@ -35,13 +37,17 @@ class PactProviderTest {
 
     @BeforeEach
     void target(PactVerificationContext context) {
-        context.setTarget(new HttpTestTarget("localhost", port));
+        if (context != null) { // null when there are no pacts to verify
+            context.setTarget(new HttpTestTarget("localhost", port));
+        }
     }
 
     @TestTemplate
     @ExtendWith(PactVerificationInvocationContextProvider.class)
     void verifyPact(PactVerificationContext context) {
-        context.verifyInteraction();
+        if (context != null) {
+            context.verifyInteraction();
+        }
     }
 
     /**

@@ -26,7 +26,7 @@ class SecurityOffTest {
     void replacesTheApiChain() throws Exception {
         assertThat(context.getBeansOfType(SecurityFilterChain.class)).containsOnlyKeys("open");
         MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build()
-                .perform(get("/api/v1/greetings").param("name", "Ada"))
+                .perform(get("/api/v1/probes").param("name", "Ada"))
                 .andExpect(status().isOk());
     }
 }
