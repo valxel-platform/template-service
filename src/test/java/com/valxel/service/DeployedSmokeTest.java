@@ -28,8 +28,11 @@ class DeployedSmokeTest {
         String token = System.getenv("API_TOKEN");
         assumeTrue(baseUrl != null && !baseUrl.isBlank(), "BASE_URL is not set");
         assumeTrue(token != null && !token.isBlank(), "API_TOKEN is not set");
+        // The first feature names an endpoint its smoke test may read, e.g. "/api/v1/intakes?limit=1".
+        String path = System.getenv("SMOKE_PATH");
+        assumeTrue(path != null && !path.isBlank(), "SMOKE_PATH is not set");
         HttpResponse<String> res = http.send(
-                HttpRequest.newBuilder(URI.create(baseUrl + "/api/v1/greetings?name=smoke"))
+                HttpRequest.newBuilder(URI.create(baseUrl + path))
                         .header("Authorization", "Bearer " + token).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(res.statusCode()).isEqualTo(200);
@@ -39,7 +42,7 @@ class DeployedSmokeTest {
     void refusesAnonymousApiCalls() throws Exception {
         assumeTrue(baseUrl != null && !baseUrl.isBlank(), "BASE_URL is not set");
         HttpResponse<String> res = http.send(
-                HttpRequest.newBuilder(URI.create(baseUrl + "/api/v1/greetings?name=smoke")).GET().build(),
+                HttpRequest.newBuilder(URI.create(baseUrl + "/api/v1/")).GET().build(), // any API path
                 HttpResponse.BodyHandlers.ofString());
         assertThat(res.statusCode()).isEqualTo(401);
     }
