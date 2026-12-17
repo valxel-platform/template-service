@@ -7,7 +7,8 @@ buildscript {
     dependencies { classpath(platform("com.fasterxml.jackson:jackson-bom:2.21.10")) }
     configurations.classpath {
         resolutionStrategy.eachDependency {
-            if (requested.group == "com.github.jknack") useVersion("4.5.3")
+            // handlebars only: handlebars-jackson2 stopped at 4.3.1 (renamed), and still works with it
+            if (requested.group == "com.github.jknack" && requested.name == "handlebars") useVersion("4.5.3")
         }
     }
 }
