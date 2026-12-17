@@ -10,6 +10,7 @@ COPY gradle gradle
 COPY gradle.lockfil[e] ./
 RUN ./gradlew --no-daemon dependencies > /dev/null
 COPY src src
+COPY api api
 COPY contracts contracts
 COPY access.yaml access.yaml
 RUN ./gradlew --no-daemon bootJar -x test \

@@ -1,9 +1,15 @@
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
-// The OpenAPI generator's own Jackson 2 (build time only) up to a release without the high advisories
-// in 2.19 (GHSA-r7wm-3cxj-wff9, GHSA-7hhh-6rmp-j9qf). Drop it once the plugin brings 2.21.10 or later.
+// The OpenAPI generator's own dependencies (build time only) past their high advisories: Jackson 2.19
+// (GHSA-r7wm-3cxj-wff9, GHSA-7hhh-6rmp-j9qf) and Handlebars 4.3.1 (GHSA-r4gv-qr8j-p3pg). Drop each
+// once the plugin brings the fixed version.
 buildscript {
     dependencies { classpath(platform("com.fasterxml.jackson:jackson-bom:2.21.10")) }
+    configurations.classpath {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "com.github.jknack") useVersion("4.5.3")
+        }
+    }
 }
 
 plugins {
@@ -33,6 +39,7 @@ openApiGenerate {
     modelPackage = "com.valxel.service.api.model"
     configOptions = mapOf(
         "interfaceOnly" to "true",
+        "requestMappingMode" to "api_interface", // the interface carries /api/v1 (servers[0].url)
         "useSpringBoot4" to "true",
         "useJackson3" to "true",
         "useJakartaEe" to "true",
