@@ -1,7 +1,8 @@
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 // The OpenAPI generator's own dependencies (build time only) past their high advisories: Jackson 2.19
-// (GHSA-r7wm-3cxj-wff9, GHSA-7hhh-6rmp-j9qf) and Handlebars 4.3.1 (GHSA-r4gv-qr8j-p3pg). Drop each
+// (GHSA-r7wm-3cxj-wff9, GHSA-7hhh-6rmp-j9qf), Handlebars 4.3.1 (GHSA-r4gv-qr8j-p3pg) and Guava 32.1.3
+// (GHSA-xxph-c9ww-hj94). Drop each
 // once the plugin brings the fixed version.
 buildscript {
     dependencies { classpath(platform("com.fasterxml.jackson:jackson-bom:2.21.10")) }
@@ -9,6 +10,7 @@ buildscript {
         resolutionStrategy.eachDependency {
             // handlebars only: handlebars-jackson2 stopped at 4.3.1 (renamed), and still works with it
             if (requested.group == "com.github.jknack" && requested.name == "handlebars") useVersion("4.5.3")
+            if (requested.group == "com.google.guava" && requested.name == "guava") useVersion("33.7.2-jre")
         }
     }
 }
@@ -45,6 +47,7 @@ openApiGenerate {
         "useJackson3" to "true",
         "useJakartaEe" to "true",
         "useBeanValidation" to "true",
+        "useSpringBuiltInValidation" to "true", // no @Validated: Spring MVC validates parameters itself
         "useTags" to "false",
         "openApiNullable" to "false",
         "documentationProvider" to "none",
