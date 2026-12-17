@@ -1,5 +1,11 @@
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
+// The OpenAPI generator's own Jackson 2 (build time only) up to a release without the high advisories
+// in 2.19 (GHSA-r7wm-3cxj-wff9, GHSA-7hhh-6rmp-j9qf). Drop it once the plugin brings 2.21.10 or later.
+buildscript {
+    dependencies { classpath(platform("com.fasterxml.jackson:jackson-bom:2.21.10")) }
+}
+
 plugins {
     java
     jacoco
