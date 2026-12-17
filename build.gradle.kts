@@ -4,6 +4,7 @@ plugins {
     java
     jacoco
     alias(libs.plugins.spring.boot)
+    alias(libs.plugins.openapi.generator)
 }
 
 group = "com.valxel"
@@ -14,6 +15,32 @@ java {
 }
 
 repositories { mavenCentral() }
+
+// The API's interfaces and DTOs come from api/openapi.yaml, the contract approved at G4: a
+// controller implements the generated interface, so the code can't drift from the contract.
+// Generated on every build into build/generated/openapi; nothing generated is checked in.
+openApiGenerate {
+    generatorName = "spring"
+    inputSpec = "$projectDir/api/openapi.yaml"
+    outputDir = layout.buildDirectory.dir("generated/openapi").get().asFile.path
+    apiPackage = "com.valxel.service.api"
+    modelPackage = "com.valxel.service.api.model"
+    configOptions = mapOf(
+        "interfaceOnly" to "true",
+        "useSpringBoot4" to "true",
+        "useJackson3" to "true",
+        "useJakartaEe" to "true",
+        "useBeanValidation" to "true",
+        "useTags" to "false",
+        "openApiNullable" to "false",
+        "documentationProvider" to "none",
+        "annotationLibrary" to "none",
+        "skipDefaultInterface" to "true",
+    )
+    globalProperties = mapOf("apiDocs" to "false", "modelDocs" to "false", "apiTests" to "false", "modelTests" to "false")
+}
+sourceSets { main { java { srcDir(layout.buildDirectory.dir("generated/openapi/src/main/java")) } } }
+tasks.compileJava { dependsOn(tasks.openApiGenerate) }
 
 dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
@@ -102,6 +129,13 @@ tasks.jacocoTestReport {
         xml.required = true
         html.required = true
     }
+}
+
+// Generated from the contract (openApiGenerate): tested through the controllers, not counted.
+listOf(tasks.jacocoTestReport.get(), tasks.jacocoTestCoverageVerification.get()).forEach { task ->
+    (task as JacocoReportBase).classDirectories.setFrom(
+        files(sourceSets.main.get().output.classesDirs).asFileTree.matching { exclude("com/valxel/service/api/**") },
+    )
 }
 
 // The platform's floor; products may raise it (<product>-governance/product.yaml quality.unit.min_coverage).

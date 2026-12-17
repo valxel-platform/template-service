@@ -1,5 +1,9 @@
 package com.valxel.service.greeting;
 
+import com.valxel.service.api.GreetingsApi;
+import com.valxel.service.api.model.Accepted;
+import com.valxel.service.api.model.Greeting;
+import com.valxel.service.api.model.SaveGreeting;
 import com.valxel.service.audit.Actor;
 import com.valxel.service.audit.Auditor;
 import com.valxel.service.events.Events;
@@ -7,33 +11,23 @@ import com.valxel.service.security.AccessPolicy;
 import com.valxel.service.security.Action;
 import com.valxel.service.security.Callers;
 import com.valxel.service.security.Resource;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Versioned API (/api/v1). Change it by expanding (add fields or endpoints), migrating consumers,
  * then contracting in a later version; the contract tests catch accidental breaks.
- * The OpenAPI description is api/openapi.yaml; who may call each endpoint is access.yaml.
+ * Paths, parameters, validation and DTOs come from api/openapi.yaml through the generated
+ * {@link GreetingsApi} (build/generated/openapi); who may call each endpoint is access.yaml.
  */
 @RestController
-@RequestMapping(path = "/api/v1/greetings", produces = MediaType.APPLICATION_JSON_VALUE)
-public class GreetingController {
+public class GreetingController implements GreetingsApi {
 
     private final GreetingService service;
     private final Auditor auditor;
@@ -54,11 +48,12 @@ public class GreetingController {
      * Audited like any read of product data: who asked, never what they asked about (the name could
      * be PHI). Replace with your resource type and record ids.
      */
-    @GetMapping
-    public Greeting greet(@RequestParam @NotBlank @Size(max = 100) String name, Principal caller) {
+    @Override
+    public ResponseEntity<Greeting> getGreeting(String name) {
+        Principal caller = caller();
         Greeting greeting = service.greet(name, caller == null ? "" : caller.getName());
         auditor.record("greeting.read", callers.actor(caller), "greeting", List.of());
-        return greeting;
+        return ResponseEntity.ok(greeting);
     }
 
     /**
@@ -67,12 +62,9 @@ public class GreetingController {
      * to the read models. Kafka unavailable means 503 and no change; retry with the same
      * Idempotency-Key and the workers apply it once.
      */
-    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Accepted> save(
-            @PathVariable @Pattern(regexp = "[a-z0-9][a-z0-9-]{0,63}") String id,
-            @RequestBody @Valid SaveGreeting body,
-            @RequestHeader(name = "Idempotency-Key", required = false) @Size(max = 200) String idempotencyKey,
-            Principal caller) {
+    @Override
+    public ResponseEntity<Accepted> saveGreeting(String id, SaveGreeting body, String idempotencyKey) {
+        Principal caller = caller();
         String message = service.validate(body);
         // Record level: the caller's tenant. An update of an existing greeting would load its
         // tenant from the read model first: new Resource("greeting", id, existing.tenant()).
@@ -86,7 +78,7 @@ public class GreetingController {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", id);
         data.put("tenant", tenant); // workers keep it, so reads can be limited to the caller's tenant
-        data.put("name", body.name().strip());
+        data.put("name", body.getName().strip());
         data.put("message", message);
         data.put("saved_by", actor.id());
         // Retries are recognized per tenant and caller: another caller's key never matches this one.
@@ -101,6 +93,11 @@ public class GreetingController {
                     "the change could not be recorded; nothing changed", Map.of());
             throw e;
         }
-        return ResponseEntity.accepted().body(Accepted.of(published.eventId()));
+        return ResponseEntity.accepted().body(new Accepted(published.eventId(), Accepted.StatusEnum.ACCEPTED));
+    }
+
+    /** The signed-in caller (Spring Security's Authentication), as the request carries it. */
+    private static Principal caller() {
+        return ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest().getUserPrincipal();
     }
 }

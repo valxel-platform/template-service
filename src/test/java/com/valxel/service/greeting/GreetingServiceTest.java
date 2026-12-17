@@ -1,5 +1,7 @@
 package com.valxel.service.greeting;
 
+import com.valxel.service.api.model.Greeting;
+import com.valxel.service.api.model.SaveGreeting;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -22,7 +24,7 @@ class GreetingServiceTest {
 
     @Test
     void trimsSurroundingWhitespace() {
-        assertThat(service.greet("  Ada  ").message()).isEqualTo("Hello, Ada!");
+        assertThat(service.greet("  Ada  ").getMessage()).isEqualTo("Hello, Ada!");
     }
 
     @Test
@@ -59,7 +61,7 @@ class GreetingServiceTest {
         try {
             api.setProviderAndWait(new InMemoryProvider(Map.of()));
             GreetingService off = new GreetingService(new Flags(api.getClient()), "emr");
-            assertThat(off.greet("Ada", "user-1").message()).isEqualTo("Hello, Ada!");
+            assertThat(off.greet("Ada", "user-1").getMessage()).isEqualTo("Hello, Ada!");
             Flag<Boolean> on = Flag.<Boolean>builder()
                     .variant("on", true)
                     .variant("off", false)
@@ -67,8 +69,8 @@ class GreetingServiceTest {
                     .build();
             api.setProviderAndWait(new InMemoryProvider(Map.of("emr.example.greeting-welcome-back", on)));
             GreetingService withFlag = new GreetingService(new Flags(api.getClient()), "emr");
-            assertThat(withFlag.greet("Ada", "user-1").message()).isEqualTo("Hello, Ada! Welcome back.");
-            assertThat(service.greet("Ada", "user-1").message()).isEqualTo("Hello, Ada!");
+            assertThat(withFlag.greet("Ada", "user-1").getMessage()).isEqualTo("Hello, Ada! Welcome back.");
+            assertThat(service.greet("Ada", "user-1").getMessage()).isEqualTo("Hello, Ada!");
         } finally {
             api.setProviderAndWait(new NoOpProvider());
         }
