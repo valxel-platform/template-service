@@ -17,11 +17,13 @@ Run them before you call a change done.
 
 | To change | Edit |
 | --- | --- |
-| Endpoints and their logic | a package per domain under `src/main/java/com/valxel/service/` (`greeting/` is the example) |
+| Endpoints and their logic | a package per domain under `src/main/java/com/valxel/service/` (the template's `greeting/` example isn't in a product's repo: `.valxel/examples.yaml`) |
 | The API contract | `api/` (OpenAPI); consumers' pacts in `src/test/resources/pacts` |
 | Who may call which endpoint (approved at G4) | `access.yaml`; security wiring in `config/SecurityConfig.java` |
 | Events this service publishes | `events/` (`Events`, `EventContracts`) and `contracts/` |
 | Configuration | `src/main/resources/application.yaml` |
+| What the image is checked against | `conformance.yaml`: add a step for your first endpoint |
+| Load tests | `perf/smoke.js`, `perf/load.js`: your API's hot paths |
 
 ## Conventions
 
@@ -32,5 +34,6 @@ Run them before you call a change done.
 
 ## Don't edit
 
+- `src/test/java/com/valxel/service/probe/`: the test-only endpoint the platform's own tests (security, metrics) call.
 - Platform packages (`audit`, `events`, `flags`, `outcomes`, `observability`): change them in the template, not per product, so every service keeps the same contracts.
 - `.github/workflows/security.yml` and `.github/scripts/`: managed by the platform.
