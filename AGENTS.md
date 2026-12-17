@@ -18,7 +18,7 @@ Run them before you call a change done.
 | To change | Edit |
 | --- | --- |
 | Endpoints and their logic | a package per domain under `src/main/java/com/valxel/service/` (the template's `greeting/` example isn't in a product's repo: `.valxel/examples.yaml`) |
-| The API contract | `api/` (OpenAPI); consumers' pacts in `src/test/resources/pacts` |
+| The API contract | `api/openapi.yaml`, approved at G4. The build generates an interface per path group and the DTOs (`com.valxel.service.api`, in `build/generated/openapi`): a controller implements the interface, never its own `@GetMapping`. Consumers' pacts in `src/test/resources/pacts` |
 | Who may call which endpoint (approved at G4) | `access.yaml`; security wiring in `config/SecurityConfig.java` |
 | Events this service publishes | `events/` (`Events`, `EventContracts`) and `contracts/` |
 | Configuration | `src/main/resources/application.yaml` |

@@ -1,5 +1,7 @@
 package com.valxel.service.greeting;
 
+import com.valxel.service.api.model.Greeting;
+import com.valxel.service.api.model.SaveGreeting;
 import com.valxel.service.config.InvalidRequestException;
 import com.valxel.service.flags.Flags;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +42,7 @@ public class GreetingService {
     public Greeting greet(String name, String user) {
         Greeting greeting = greet(name);
         if (flags != null && flags.enabled(exampleFlag(product), user)) {
-            return new Greeting(greeting.message() + " Welcome back.");
+            return new Greeting(greeting.getMessage() + " Welcome back.");
         }
         return greeting;
     }
@@ -58,8 +60,8 @@ public class GreetingService {
 
     /** The checks a command must pass before its event is published: the event is the change. */
     public String validate(SaveGreeting command) {
-        greet(command.name());
-        String message = command.message() == null ? "" : command.message().strip();
+        greet(command.getName());
+        String message = command.getMessage() == null ? "" : command.getMessage().strip();
         if (message.isEmpty()) {
             throw new InvalidRequestException("message must not be blank");
         }
