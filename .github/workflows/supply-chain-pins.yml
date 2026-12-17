@@ -38,7 +38,7 @@ jobs:
             url=$(sed -n 's/^distributionUrl=//p' "$props" | sed 's#\\:#:#g')
             echo "distributionSha256Sum=$(curl -fsSL "$url.sha256")" >> "$props"
           fi
-          ./gradlew --no-daemon -q --write-locks --write-verification-metadata sha256 dependencies build -x test
+          ./gradlew --no-daemon -q --write-locks --write-verification-metadata sha256 dependencies build -x test -x contractTest
       - name: Commit
         env:
           REF: ${{ github.head_ref || github.ref_name }}
