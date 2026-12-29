@@ -72,14 +72,24 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Not allowed.");
     }
 
+    @ExceptionHandler(com.valxel.service.security.RecordDecision.Unavailable.class)
+    public ProblemDetail factsUnavailable(HttpServletRequest request) {
+        auditDecision(request, "access.unavailable", "failure", "facts unavailable");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Authorization unavailable.");
+    }
+
     private void auditDenied(HttpServletRequest request) {
+        auditDecision(request, "access.denied", "denied", "not permitted");
+    }
+
+    private void auditDecision(HttpServletRequest request, String event, String outcome, String reason) {
         Auditor a = auditor == null ? null : auditor.getIfAvailable();
         Callers c = callers == null ? null : callers.getIfAvailable();
         if (a == null || c == null) {
             return;
         }
-        a.recordQuietly("access.denied", c.actor(SecurityContextHolder.getContext().getAuthentication()), "denied",
-                "not permitted", endpoint(request));
+        a.recordQuietly(event, c.actor(SecurityContextHolder.getContext().getAuthentication()), outcome,
+                reason, endpoint(request));
     }
 
     /** The endpoint as declared (/api/v1/greetings/{id}), never the ids or the query string. */

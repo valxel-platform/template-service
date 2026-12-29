@@ -242,3 +242,16 @@ Sentry. Logs, traces and metrics stay in OpenChoreo.
 2. Replace the greeting example with your first endpoint, test first.
 3. Point `PactProviderTest` at your consumers' pacts (`@PactBroker` once you run a broker).
 4. Products that handle PHI or payments keep data out of logs and fixtures: see `SECURITY.md`.
+
+## Record authorization at the transaction owner
+
+For operations with domain rules call the four-argument AccessPolicy.require inside the
+owning transaction after the endpoint permission check. Pass a tenant-scoped Resource,
+validated operation parameters and expected version. Load facts from authoritative state
+with the provider. A refusal returns 403 and unavailable facts return 503. The existing
+three-argument method checks only the baseline policy. See RecordDecisionTest for the loan
+and care-team fixtures. Generate rules from reviewed configuration, never request text.
+
+The owner locks the record and applicable period counter through commit or uses a conditional
+write covering both. Recheck when approving a saved proposal. A remote snapshot alone cannot
+satisfy at-commit freshness. Limits use integer minor units and a configured currency.
