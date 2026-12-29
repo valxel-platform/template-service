@@ -255,3 +255,10 @@ and care-team fixtures. Generate rules from reviewed configuration, never reques
 The owner locks the record and applicable period counter through commit or uses a conditional
 write covering both. Recheck when approving a saved proposal. A remote snapshot alone cannot
 satisfy at-commit freshness. Limits use integer minor units and a configured currency.
+
+For a direct app endpoint with an additional Keycloak policy, render APP_POLICY_RESOURCES as
+permission=resource pairs separated by commas. For example care.read=records requires the
+service's own positive decision on records#care.read after the ordinary API role check.
+Use distinct permissions for different policies. Place agent-facing policies on the MCP hop
+before exchange. Never rely on the second-hop token having a user session. The G4 renderer
+must reject missing required bindings. Record ownership and write limits stay local.

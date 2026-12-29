@@ -11,6 +11,10 @@ import com.valxel.service.security.KeycloakAuthorities;
 import com.valxel.service.security.OutboundProperties;
 import com.valxel.service.security.OutboundTokens;
 import com.valxel.service.security.SecurityProperties;
+import com.valxel.service.security.RealmDecisions;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 import com.valxel.service.security.TenantAccessPolicy;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -57,7 +61,13 @@ public class SecurityConfig {
     @Bean
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)
     SecurityFilterChain api(HttpSecurity http, Auditor auditor, Callers callers, SecurityProperties props,
-                            AccessFile access) throws Exception {
+                            AccessFile access, @Value("${APP_POLICY_RESOURCES:}") String bindings) throws Exception {
+        var transport = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(2)).build());
+        transport.setReadTimeout(Duration.ofSeconds(3));
+        var policies = new RealmDecisions(RestClient.builder().requestFactory(transport).build(),
+                props.issuer(), props.audience(), bindings, access.endpoints().stream()
+                .map(AccessFile.Entry::permission).collect(java.util.stream.Collectors.toSet()));
         JwtAuthenticationConverter tokens = new JwtAuthenticationConverter();
         tokens.setJwtGrantedAuthoritiesConverter(new KeycloakAuthorities(props.audience()));
         // Refusals are on record (outcome denied) without waiting for the audit trail: a missing or
@@ -79,7 +89,7 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-                        .requestMatchers("/api/**").access(new AccessFileAuthorization(access)) // access.yaml
+                        .requestMatchers("/api/**").access(new AccessFileAuthorization(access, policies)) // access.yaml
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(tokens))

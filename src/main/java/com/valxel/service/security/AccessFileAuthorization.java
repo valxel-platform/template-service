@@ -18,9 +18,15 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 public final class AccessFileAuthorization implements AuthorizationManager<RequestAuthorizationContext> {
 
     private final AccessFile file;
+    private final RealmDecisions policies;
 
     public AccessFileAuthorization(AccessFile file) {
+        this(file, null);
+    }
+
+    public AccessFileAuthorization(AccessFile file, RealmDecisions policies) {
         this.file = file;
+        this.policies = policies;
     }
 
     @Override
@@ -41,6 +47,7 @@ public final class AccessFileAuthorization implements AuthorizationManager<Reque
         }
         String needed = KeycloakAuthorities.PERMISSION_PREFIX + entry.get().permission();
         return new AuthorizationDecision(
-                caller.getAuthorities().stream().anyMatch(a -> needed.equals(a.getAuthority())));
+                caller.getAuthorities().stream().anyMatch(a -> needed.equals(a.getAuthority()))
+                        && (policies == null || policies.permits(caller, entry.get().permission())));
     }
 }
